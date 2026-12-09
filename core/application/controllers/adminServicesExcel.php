@@ -2734,14 +2734,22 @@ public function exportarExcelGuias()
 
             $this->load->database();
             if($nombres){
-                  $query = $this->db->query('SELECT acc.*, c.nombre as nom_producto, cor.nombre as nom_tipo_movimiento FROM existencia_detalle acc
+                  // Proveedor: solo se informa cuando el movimiento tiene orden de compra y el
+                  // id_cliente coincide con el proveedor de esa OC (id_cliente en ventas es el cliente).
+                  $query = $this->db->query('SELECT acc.*, c.nombre as nom_producto, cor.nombre as nom_tipo_movimiento,
+                  prov.rut as rut_proveedor, prov.nombres as razon_proveedor FROM existencia_detalle acc
                   left join productos c on (acc.id_producto = c.id)
                   left join correlativos cor on (acc.id_tipo_movimiento = cor.id)
+                  left join orden_compra oc on (acc.num_o_compra > 0 and oc.num_orden = acc.num_o_compra and oc.id_proveedor = acc.id_cliente)
+                  left join clientes prov on (prov.id = oc.id_proveedor)
                   WHERE acc.id_producto="'.$nombres.'" and considera_tarjeta = 1');
                 }else{
-                  $query = $this->db->query('SELECT acc.*, c.nombre as nom_producto, cor.nombre as nom_tipo_movimiento FROM existencia_detalle acc
+                  $query = $this->db->query('SELECT acc.*, c.nombre as nom_producto, cor.nombre as nom_tipo_movimiento,
+                  prov.rut as rut_proveedor, prov.nombres as razon_proveedor FROM existencia_detalle acc
                   left join productos c on (acc.id_producto = c.id)
                   left join correlativos cor on (acc.id_tipo_movimiento = cor.id) 
+                  left join orden_compra oc on (acc.num_o_compra > 0 and oc.num_orden = acc.num_o_compra and oc.id_proveedor = acc.id_cliente)
+                  left join clientes prov on (prov.id = oc.id_proveedor)
                   WHERE and considera_tarjeta = 1 order by acc.id desc
                     limit '.$start.', '.$limit.' ' );
                 }
@@ -2778,6 +2786,8 @@ public function exportarExcelGuias()
                     echo "<td>TOTAL</td>";
                     echo "<td>PRECIO PROM</td>";
                     echo "<td>NUM O.COMPRA</td>";
+                    echo "<td>RUT PROVEEDOR</td>";
+                    echo "<td>RAZON SOCIAL PROVEEDOR</td>";
             //echo "<tr>";              
               foreach($users as $v){
                  echo "<tr>";
@@ -2802,8 +2812,18 @@ public function exportarExcelGuias()
                       
                       echo "<td>".number_format($total,2,".",",")."</td>";
                       echo "<td>".number_format($v['p_promedio'],2,",",".")."</td>";
+                      }else{
+                      // celdas vacias para mantener alineadas las columnas siguientes
+                      echo "<td></td><td></td><td></td>";
                       };
                       echo "<td>".$v['num_o_compra']."</td>";
+                      // RUT almacenado como cuerpo+DV sin separadores (ej: 810941006 -> 81094100-6)
+                      $rut_prov = trim($v['rut_proveedor']);
+                      if ($rut_prov != '') {
+                           $rut_prov = substr($rut_prov, 0, -1).'-'.substr($rut_prov, -1);
+                      }
+                      echo "<td>".$rut_prov."</td>";
+                      echo "<td>".$v['razon_proveedor']."</td>";
                       //};
             }
             echo '</table>';
