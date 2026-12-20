@@ -504,9 +504,19 @@ Ext.define('Infosys_web.view.notadebito.Notadebito', {
                             labelAlign: 'top'
                             //renderer: function(valor){return Ext.util.Format.number(parseInt(iva),"0.000")} 
                         },{xtype: 'splitter'},{
+                            xtype: 'numberfield',
+                            width: 160,
+                            fieldCls: 'required',
+                            name : 'impto',
+                            itemId: 'imptoId',
+                            value: 0,
+                            readOnly: true,
+                            fieldLabel: '<b>IMP. CARNE</b>',
+                            labelAlign: 'top'
+                        },{xtype: 'splitter'},{
                             xtype: 'textfield',
                             fieldCls: 'required',
-                            width: 300,
+                            width: 220,
                             name : 'total',
                             itemId: 'finaltotalId',
                             readOnly: true,
@@ -515,6 +525,11 @@ Ext.define('Infosys_web.view.notadebito.Notadebito', {
                         },{
                             xtype: 'numberfield',
                             itemId: 'finaltotalpostId',
+                            hidden: true
+                        },{
+                            xtype: 'textfield',
+                            itemId: 'tieneCarneId',
+                            value: 'NO',
                             hidden: true
                         }]
                     }

@@ -459,6 +459,7 @@ class Notacredito extends CI_Controller {
 		$items = json_decode($this->input->post('items'));
 		$neto = $this->input->post('netofactura');
 		$fiva = $this->input->post('ivafactura');
+		$fimptofactura = (int) $this->input->post('imptofactura');
             $relacionado = $this->input->post('docurelacionado');
 		$fafecto = $this->input->post('afectofactura');
 		$ftotal = $this->input->post('totalfacturas');
@@ -481,6 +482,7 @@ class Notacredito extends CI_Controller {
 	        'sub_total' => $neto,
 	        'neto' => $neto,
 	        'iva' => $fiva,
+	        'impuesto' => $fimptofactura,
 	        'totalfactura' => $ftotal,
 	        'fecha_factura' => $fechafactura,
 	        'id_factura' => $numfactura,
@@ -585,6 +587,7 @@ class Notacredito extends CI_Controller {
 
             $empresa = $this->facturaelectronica->get_empresa();
             $datos_empresa_factura = $this->facturaelectronica->get_empresa_factura($idfactura);
+            $datos_factura = $this->facturaelectronica->get_factura($idfactura);
 
             //$detalle_factura = $this->facturaelectronica->get_detalle_factura($idfactura);
             $detalle_factura = $this->facturaelectronica->get_detalle_factura_glosa($idfactura);
@@ -598,9 +601,23 @@ class Notacredito extends CI_Controller {
 				$lista_detalle[$i]['NmbItem'] = substr(permite_alfanumerico($detalle->glosa),0,60);
 				$lista_detalle[$i]['QtyItem'] = 1;
                 $lista_detalle[$i]['PrcItem'] = floor($detalle->neto);
+                if($fimptofactura > 0){
+                    $lista_detalle[$i]['CodImpAdic'] = '18';
+                }
             
                 $i++;
             }    
+
+            $totales_xml = array(
+                        'MntNeto' => isset($datos_factura->neto) ? $datos_factura->neto : 0,
+                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
+                        'IVA' => isset($datos_factura->iva) ? $datos_factura->iva : 0,
+                        'MntTotal' => isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0,
+            );
+            if($fimptofactura > 0){
+                $totales_xml['ImptoReten'] = array('TipoImp' => '18', 'TasaImp' => '5', 'MontoImp' => $fimptofactura);
+                $totales_xml['MntTotal'] = intval($totales_xml['MntTotal']) - $fimptofactura;
+            }
 
 
             $nota_credito = [
@@ -625,13 +642,7 @@ class Notacredito extends CI_Controller {
                         'DirRecep' => substr($dir_cliente,0,70), //LARGO DE DIRECCION NO PUEDE SER SUPERIOR A 70 CARACTERES
                         'CmnaRecep' => substr($nombre_comuna,0,20), //LARGO DE COMUNA NO PUEDE SER SUPERIOR A 20 CARACTERES                        
                     ],
-                    'Totales' => [
-                        // estos valores serán calculados automáticamente
-                        'MntNeto' => isset($datos_factura->neto) ? $datos_factura->neto : 0,
-                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
-                        'IVA' => isset($datos_factura->iva) ? $datos_factura->iva : 0,
-                        'MntTotal' => isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0,                        
-                    ],                
+                    'Totales' => $totales_xml,
                 ],
                 'Detalle' => $lista_detalle,
                 'Referencia' => [
@@ -785,6 +796,7 @@ class Notacredito extends CI_Controller {
 		$items = json_decode($this->input->post('items'));
 		$neto = $this->input->post('netofactura');
 		$fiva = $this->input->post('ivafactura');
+		$fimptofactura = (int) $this->input->post('imptofactura');
 		$fafecto = $this->input->post('afectofactura');
 		$ftotal = $this->input->post('totalfacturas');
 		$tipodocumento = $this->input->post('tipodocumento');
@@ -827,6 +839,7 @@ class Notacredito extends CI_Controller {
 	        'descuento' => ($neto - $fafecto),
 	        'neto' => $neto,
 	        'iva' => $fiva,
+	        'impuesto' => $fimptofactura,
 	        'totalfactura' => $ftotal,
 	        'fecha_factura' => $fechafactura,
 	        'id_factura' => $numfactura,
@@ -1060,6 +1073,7 @@ class Notacredito extends CI_Controller {
 
 			$empresa = $this->facturaelectronica->get_empresa();
 			$datos_empresa_factura = $this->facturaelectronica->get_empresa_factura($idfactura);
+			$datos_factura = $this->facturaelectronica->get_factura($idfactura);
 
 			$detalle_factura = $this->facturaelectronica->get_detalle_factura($idfactura);
     		$lista_detalle = array();
@@ -1079,7 +1093,10 @@ class Notacredito extends CI_Controller {
 					$total_sin_iva = round($detalle->totalproducto/1.19,0);
 					$descuento = abs(($lista_detalle[$i]['PrcItem']*$detalle->cantidad) - $total_sin_iva);
 					$lista_detalle[$i]['DescuentoMonto'] = $descuento;
-				}				
+				}
+				if($fimptofactura > 0){
+					$lista_detalle[$i]['CodImpAdic'] = '18';
+				}
 				//$lista_detalle[$i]['DescuentoMonto'] = $detalle->descuento;
 				$i++;
 			}
@@ -1092,6 +1109,17 @@ class Notacredito extends CI_Controller {
 
             //$fechafactura
 			// datos
+			$totales_xml = array(
+                        'MntNeto' => isset($datos_factura->neto) ? $datos_factura->neto : 0,
+                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
+                        'IVA' => isset($datos_factura->iva) ? $datos_factura->iva : 0,
+                        'MntTotal' => isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0,
+			);
+			if($fimptofactura > 0){
+				$totales_xml['ImptoReten'] = array('TipoImp' => '18', 'TasaImp' => '5', 'MontoImp' => $fimptofactura);
+				// LibreDTE suma el impuesto adicional al total. El total guardado ya lo incluye.
+				$totales_xml['MntTotal'] = intval($totales_xml['MntTotal']) - $fimptofactura;
+			}
 
 
 			$nota_credito = [
@@ -1116,13 +1144,7 @@ class Notacredito extends CI_Controller {
                         'DirRecep' => substr($dir_cliente,0,70), //LARGO DE DIRECCION NO PUEDE SER SUPERIOR A 70 CARACTERES
                         'CmnaRecep' => substr($nombre_comuna,0,20), //LARGO DE COMUNA NO PUEDE SER SUPERIOR A 20 CARACTERES                        
 			        ],
-		            'Totales' => [
-                        // estos valores serán calculados automáticamente
-                        'MntNeto' => isset($datos_factura->neto) ? $datos_factura->neto : 0,
-                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
-                        'IVA' => isset($datos_factura->iva) ? $datos_factura->iva : 0,
-                        'MntTotal' => isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0,                        
-		            ],			        
+		            'Totales' => $totales_xml,
 			    ],
 				'Detalle' => $lista_detalle,
 		        'Referencia' => [

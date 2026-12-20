@@ -297,6 +297,44 @@ class Facturas extends CI_Controller {
             echo json_encode($resp);          
     }
 
+    // Indica si un documento tiene impuesto carne (campo impuesto > 0 o productos codigo 9...)
+    public function validacarnefactura(){
+        $idfactura = (int) $this->input->post('idfactura');
+        $respuesta = 'NO';
+
+        if($idfactura > 0){
+            $query = $this->db->query('SELECT impuesto FROM factura_clientes WHERE id = '.$idfactura.' LIMIT 1');
+            if($query->num_rows() > 0){
+                $row = $query->row();
+                if(isset($row->impuesto) && (int)$row->impuesto > 0){
+                    $respuesta = 'SI';
+                }
+            }
+
+            if($respuesta == 'NO'){
+                $query2 = $this->db->query('SELECT p.codigo FROM detalle_factura_cliente d
+                    INNER JOIN productos p ON p.id = d.id_producto
+                    WHERE d.id_factura = '.$idfactura.' AND p.codigo LIKE "9%" LIMIT 1');
+                if($query2->num_rows() > 0){
+                    $respuesta = 'SI';
+                }
+            }
+
+            if($respuesta == 'NO'){
+                $query3 = $this->db->query('SELECT p.codigo FROM detalle_factura_glosa d
+                    INNER JOIN productos p ON p.id = d.id_producto
+                    WHERE d.id_factura = '.$idfactura.' AND d.id_producto > 0 AND p.codigo LIKE "9%" LIMIT 1');
+                if($query3->num_rows() > 0){
+                    $respuesta = 'SI';
+                }
+            }
+        }
+
+        $resp['respuesta'] = $respuesta;
+        $resp['success'] = true;
+        echo json_encode($resp);
+    }
+
 
     public function stock2(){
 

@@ -512,6 +512,7 @@ class Facturaganado extends CI_Controller {
 		$items = json_decode($this->input->post('items'));
 		$neto = $this->input->post('netofactura');
 		$fiva = $this->input->post('ivafactura');
+            $fimptofactura = (int) $this->input->post('imptofactura'); // impuesto carne (5%)
             $fafecto = $this->input->post('afectofactura');
 		$ftotal = $this->input->post('totalfacturas');
 		$tipodocumento = $this->input->post('tipodocumento');
@@ -554,7 +555,7 @@ class Facturaganado extends CI_Controller {
 
             if ($tipodocumento == 19){			
 			$fiva = 0;
-			$ftotal = $neto;
+			$ftotal = $neto + $fimptofactura;
 		}
 
 		$data3 = array(
@@ -584,6 +585,7 @@ class Facturaganado extends CI_Controller {
 
 	        'neto' => $fafecto,
 	        'iva' => $fiva,
+	        'impuesto' => $fimptofactura,
 	        'totalfactura' => $ftotal,
 	        'fecha_factura' => $fechafactura,
 	        'fecha_venc' => $fechavenc,
@@ -965,6 +967,10 @@ class Facturaganado extends CI_Controller {
                   $i = 0;
                   foreach ($detalle_factura as $detalle) {
                         if($detalle->total > 0){
+                              // si se cobra impuesto carne, todas las lineas llevan el codigo de impuesto adicional
+                              if($fimptofactura > 0){
+                                    $lista_detalle[$i]['CodImpAdic'] = '18';
+                              }
                               $lista_detalle[$i]['NmbItem'] = $detalle->nombre == '' ? $detalle->glosa : $detalle->cantidad . " " . $detalle->nombre;
                               $lista_detalle[$i]['QtyItem'] = $detalle->nombre == '' ? 1 : number_format($detalle->kilos, 3, '.', '');
                              // $lista_detalle[$i]['CdgItem'] = $detalle->codigo;                        
@@ -983,7 +989,10 @@ class Facturaganado extends CI_Controller {
                         $lista_detalle[$i]['QtyItem'] = 1;
                         
                         $lista_detalle[$i]['PrcItem'] = $comisionganado;    
-                        $lista_detalle[$i]['MontoItem'] = $comisionganado;                     
+                        $lista_detalle[$i]['MontoItem'] = $comisionganado;
+                        if($fimptofactura > 0){
+                              $lista_detalle[$i]['CodImpAdic'] = '18';
+                        }
                         $i++;       
                   }
 
@@ -994,7 +1003,10 @@ class Facturaganado extends CI_Controller {
                         $lista_detalle[$i]['QtyItem'] = 1;
                         
                         $lista_detalle[$i]['PrcItem'] = $otroscargos;
-                        $lista_detalle[$i]['MontoItem'] = $otroscargos;                      
+                        $lista_detalle[$i]['MontoItem'] = $otroscargos;
+                        if($fimptofactura > 0){
+                              $lista_detalle[$i]['CodImpAdic'] = '18';
+                        }
                         $i++;       
                   }                                   
 
@@ -1005,7 +1017,10 @@ class Facturaganado extends CI_Controller {
                         $lista_detalle[$i]['QtyItem'] = 1;
                         
                         $lista_detalle[$i]['PrcItem'] = $costomayorplazo;     
-                        $lista_detalle[$i]['MontoItem'] = $costomayorplazo;                   
+                        $lista_detalle[$i]['MontoItem'] = $costomayorplazo;
+                        if($fimptofactura > 0){
+                              $lista_detalle[$i]['CodImpAdic'] = '18';
+                        }
                         $i++;       
                   }     
 
@@ -1015,6 +1030,22 @@ class Facturaganado extends CI_Controller {
                   $nombre_comuna = is_null($datos_empresa_factura->com_sucursal) ? permite_alfanumerico($datos_empresa_factura->nombre_comuna) : permite_alfanumerico($datos_empresa_factura->com_sucursal);
 
 
+
+                  // totales del documento
+                  $totales_xml = array();
+                  $totales_xml['MntNeto'] = isset($datos_factura->neto) ? $datos_factura->neto: 0;
+                  $totales_xml['TasaIVA'] = \sasco\LibreDTE\Sii::getIVA();
+                  $totales_xml['IVA'] = isset($datos_factura->iva) ? $datos_factura->iva : 0;
+                  $totales_xml['MntTotal'] = isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0;
+
+                  // si se cobra impuesto carne, hay que agregar los tag correspondientes
+                  if($fimptofactura > 0){
+                        $totales_xml['ImptoReten'] = array('TipoImp' => '18',
+                                                           'TasaImp' => '5',
+                                                           'MontoImp' => $fimptofactura);
+                        // LibreDTE suma el impuesto adicional al total. El total guardado ya lo incluye.
+                        $totales_xml['MntTotal'] = intval($totales_xml['MntTotal']) - $fimptofactura;
+                  }
 
                   // datos
                   $factura = [
@@ -1039,13 +1070,7 @@ class Facturaganado extends CI_Controller {
                               'DirRecep' => substr($dir_cliente,0,70), //LARGO DE DIRECCION NO PUEDE SER SUPERIOR A 70 CARACTERES
                               'CmnaRecep' => substr($nombre_comuna,0,20), //LARGO DE COMUNA NO PUEDE SER SUPERIOR A 20 CARACTERES
                           ],
-                        'Totales' => [
-                            // estos valores serán calculados automáticamente
-                            'MntNeto' => isset($datos_factura->neto) ? $datos_factura->neto: 0,
-                            'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
-                            'IVA' => isset($datos_factura->iva) ? $datos_factura->iva : 0,
-                            'MntTotal' => isset($datos_factura->totalfactura) ? $datos_factura->totalfactura : 0,
-                        ],                              
+                        'Totales' => $totales_xml,
                       ],
                         'Detalle' => $lista_detalle,
                         'Referencia' => $referencia

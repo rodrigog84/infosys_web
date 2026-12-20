@@ -612,6 +612,16 @@ Ext.define('Infosys_web.view.facturaganado.Facturaganado', {
                             labelAlign: 'top'
                             //renderer: function(valor){return Ext.util.Format.number(parseInt(iva),"0.000")} 
                         },{xtype: 'splitter'},{
+                            xtype: 'numberfield',
+                            width: 130,
+                            fieldCls: 'required',
+                            name : 'impto',
+                            itemId: 'imptoId',
+                            value: 0,
+                            readOnly: true,
+                            fieldLabel: '<b>IMP. CARNE</b>',
+                            labelAlign: 'top'
+                        },{xtype: 'splitter'},{
                             xtype: 'textfield',
                             fieldCls: 'required',
                             width: 150,

@@ -457,6 +457,7 @@ class Notadebito extends CI_Controller {
 		$items = json_decode($this->input->post('items'));
 		$neto = $this->input->post('netofactura');
 		$fiva = $this->input->post('ivafactura');
+		$fimptofactura = (int) $this->input->post('imptofactura');
             $relacionado = $this->input->post('docurelacionado');
             $idbodega = $this->input->post('idbodega');
 		$fafecto = $this->input->post('afectofactura');
@@ -482,6 +483,7 @@ class Notadebito extends CI_Controller {
 	        'sub_total' => $neto,
 	        'neto' => $neto,
 	        'iva' => $fiva,
+	        'impuesto' => $fimptofactura,
               'id_bodega' => $idbodega,
 	        'totalfactura' => $ftotal,
 	        'fecha_factura' => $fechafactura,
@@ -611,10 +613,22 @@ class Notadebito extends CI_Controller {
 				$lista_detalle[$i]['NmbItem'] = $detalle->glosa;
 				$lista_detalle[$i]['QtyItem'] = 1;
                 $lista_detalle[$i]['PrcItem'] = floor($detalle->neto);
+                if($fimptofactura > 0){
+                    $lista_detalle[$i]['CodImpAdic'] = '18';
+                }
             
                 $i++;
             }
 
+            $totales_xml = array(
+                        'MntNeto' => 0,
+                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
+                        'IVA' => 0,
+                        'MntTotal' => 0,
+            );
+            if($fimptofactura > 0){
+                $totales_xml['ImptoReten'] = array('TipoImp' => '18', 'TasaImp' => '5', 'MontoImp' => $fimptofactura);
+            }
 
 
             // datos
@@ -640,13 +654,7 @@ class Notadebito extends CI_Controller {
                         'DirRecep' => substr($datos_empresa_factura->direccion,0,70), //LARGO DE DIRECCION NO PUEDE SER SUPERIOR A 70 CARACTERES
                         'CmnaRecep' => substr($datos_empresa_factura->nombre_comuna,0,20), //LARGO DE COMUNA NO PUEDE SER SUPERIOR A 20 CARACTERES
                     ],
-                    'Totales' => [
-                        // estos valores serán calculados automáticamente
-                        'MntNeto' => 0,
-                        'TasaIVA' => \sasco\LibreDTE\Sii::getIVA(),
-                        'IVA' => 0,
-                        'MntTotal' => 0,
-                    ],                  
+                    'Totales' => $totales_xml,
                 ],
                 'Detalle' => $lista_detalle,
                 'Referencia' => [

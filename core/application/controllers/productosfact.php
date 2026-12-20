@@ -194,6 +194,15 @@ class Productosfact extends CI_Controller {
 			$countAll = $total;
 
 		}else if($familia) {
+
+			// permite una lista de familias separadas por coma (ej: "4,9"); si es una sola se mantiene el filtro original
+			if(strpos($familia, ',') !== false){
+				$ids_familia = array_map('intval', explode(',', $familia));
+				$sql_familia = 'acc.id_familia IN ('.implode(',', $ids_familia).')';
+			}else{
+				$sql_familia = 'acc.id_familia like "%'.$familia.'%"';
+			}
+
 			$query = $this->db->query('SELECT acc.*, c.nombre as nom_ubi_prod, ca.nombre as nom_uni_medida,
 			fa.nombre as nom_familia, bo.nombre as nom_bodega, ag.nombre as nom_agrupacion, sb.nombre as nom_subfamilia FROM productos acc
 			left join mae_ubica c on (acc.id_ubi_prod = c.id)
@@ -202,7 +211,7 @@ class Productosfact extends CI_Controller {
 			left join agrupacion ag on (acc.id_agrupacion = ag.id)
 			left join subfamilias sb on (acc.id_subfamilia = sb.id)
 			left join bodegas bo on (acc.id_bodega = bo.id)
-			WHERE acc.id_familia like "%'.$familia.'%"  ' . $sql_bodega);
+			WHERE ' . $sql_familia . '  ' . $sql_bodega);
 
 			$total = 0;
 

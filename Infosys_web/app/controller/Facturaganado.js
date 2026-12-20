@@ -588,7 +588,7 @@ ingresacobadic: function(){
     buscarp: function(){
         var view = this.getBuscarproductosganado();
         var st = this.getProductosfStore();
-        var familia = 4;
+        var familia = '4,9'; // GANADO y CARNES
         var nombre = view.down('#nombreId').getValue()
         st.proxy.extraParams = {nombre : nombre,
                                 familia : familia}
@@ -598,7 +598,7 @@ ingresacobadic: function(){
     buscarproductos: function(){
 
         var st = this.getProductosfStore();
-        var familia = 4;
+        var familia = '4,9'; // GANADO y CARNES
         var opcion = "Todos";
         Ext.create('Infosys_web.view.facturaganado.BuscarProductos').show();
         st.proxy.extraParams = {opcion :opcion,
@@ -760,9 +760,18 @@ ingresacobadic: function(){
         var stItem = this.getFacturaganadoItemsStore();
         var pretotal = 0;
         var total = 0;
+        var impto = 0;
+        var contiene_carne = false;
+        var rutcli = view.down('#rutId').getValue();
         
         stItem.each(function(r){
             pretotal = (parseInt(pretotal) + parseInt(r.data.neto))
+
+            // producto de carne: codigo parte con 9 (se ignoran lineas sin valor, como las de referencia a guias)
+            var codigo = r.data.codigo ? String(r.data.codigo) : '';
+            if(codigo.charAt(0) == '9' && parseInt(r.data.neto) > 0){
+                contiene_carne = true;
+            }
           
         });
 
@@ -808,8 +817,23 @@ ingresacobadic: function(){
         total = (pretotal * 1.19);
         afecto = pretotal;
         iva = total - pretotal;
+
+        // impuesto carne (5%): solo si hay productos de carne y el cliente esta afecto al impuesto
+        if(contiene_carne && rutcli){
+            var response_rut = Ext.Ajax.request({
+                async: false,
+                url: preurl + 'facturas/validaimptocli',
+                params: {
+                    rutcli: rutcli
+                }
+            });
+            var resp_impto = Ext.decode(response_rut.responseText);
+            impto = resp_impto.respuesta == 'SI' ? Math.round(afecto * 0.05) : 0;
+        }
+        total = total + impto;
         
         //iva = (total - afecto);
+        view.down('#imptoId').setValue(impto);
         view.down('#finaltotalId').setValue(Ext.util.Format.number(total, '0,000'));
         view.down('#finaltotalpostId').setValue(Ext.util.Format.number(total, '0'));
         view.down('#finaltotalnetoId').setValue(Ext.util.Format.number(neto, '0'));
@@ -836,6 +860,7 @@ ingresacobadic: function(){
         var stItem = this.getFacturaganadoItemsStore();
         var producto = view.down('#productoId').getValue();
         var nombre = view.down('#nombreproductoId').getValue();
+        var codigo = view.down('#codigoId').getValue();
         var cantidad = view.down('#cantidadId').getValue();
         var cantidadori = view.down('#cantidadOriginalId').getValue();
         var precio = ((view.down('#precioId').getValue()));
@@ -906,6 +931,7 @@ ingresacobadic: function(){
         stItem.add(new Infosys_web.model.facturaganado.Item({
             id_producto: producto,
             nombre: nombre,
+            codigo: codigo,
             precio: precio,
             cantidad: cantidad,
             kilos: kilos,
@@ -939,17 +965,11 @@ ingresacobadic: function(){
        
         if (grid.getSelectionModel().hasSelection()) {
             var row = grid.getSelectionModel().getSelection()[0];
-            var total = (parseInt(total) - parseInt(row.data.total));
-            var neto = (parseInt(neto) - parseInt(row.data.neto));
-            var iva = (parseInt(iva) - parseInt(row.data.iva));
-            var afecto = neto;
-            view.down('#finaltotalId').setValue(Ext.util.Format.number(total, '0,000'));
-            view.down('#finaltotalpostId').setValue(Ext.util.Format.number(total, '0'));
-            view.down('#finaltotalnetoId').setValue(Ext.util.Format.number(neto, '0'));
-            view.down('#finaltotalivaId').setValue(Ext.util.Format.number(iva, '0'));
-            view.down('#finalafectoId').setValue(Ext.util.Format.number(afecto, '0'));
 
             grid.getStore().remove(row);
+
+            // se recalculan los totales completos (incluye comisiones, cargos e impuesto carne)
+            this.recalcularFinal();
 
             var producto = (row.data.id_producto);
             var cantidad = (row.data.cantidad);           
@@ -1102,6 +1122,8 @@ ingresacobadic: function(){
             viewIngresa.down('#tipoVendedorId').setValue(row.data.id_vendedor);
             viewIngresa.down('#tipocondpagoId').setValue(row.data.id_pago);
             view.close();
+            // el impuesto carne depende del cliente
+            this.recalcularFinal();
             var condicion = viewIngresa.down('#tipocondpagoId');
             var fechafactura = viewIngresa.down('#fechafacturaId').getValue();
             var stCombo = condicion.getStore();
@@ -1137,6 +1159,10 @@ ingresacobadic: function(){
 
         var viewIngresa = this.getFacturaganado();
         var view = this.getFacturasprincipal();
+
+        // asegura que los totales (e impuesto carne) correspondan al cliente y detalle actuales
+        this.recalcularFinal();
+
         var idbodega = view.down('#bodegaId').getValue();
         var tipo_documento = viewIngresa.down('#tipoDocumentoId').getValue();
         var idcliente = viewIngresa.down('#id_cliente').getValue();
@@ -1211,6 +1237,7 @@ ingresacobadic: function(){
                 tipodocumento : tipo_documento,
                 netofactura: viewIngresa.down('#finaltotalnetoId').getValue(),
                 ivafactura: viewIngresa.down('#finaltotalivaId').getValue(),
+                imptofactura: viewIngresa.down('#imptoId').getValue() || 0,
                 afectofactura: viewIngresa.down('#finalafectoId').getValue(),
                 totalfacturas: viewIngresa.down('#finaltotalpostId').getValue(),
                 mcomisionganado: mcomisionganado,
@@ -1249,6 +1276,7 @@ ingresacobadic: function(){
     
     validarut: function(){
 
+        var me = this;
         var view =this.getFacturaganado();
         var rut = view.down('#rutId').getValue();
         var numero = rut.length;
@@ -1289,6 +1317,8 @@ ingresacobadic: function(){
                         view.down("#giroId").setValue(cliente.giro)
                         view.down("#direccionId").setValue(cliente.direccion)
                         view.down("#rutId").setValue(rut)
+                        // el impuesto carne depende del cliente
+                        me.recalcularFinal();
                          view.down('#tipocondpagoId').setValue(cliente.id_pago);
                         var condicion = view.down('#tipocondpagoId');
                             var fechafactura = view.down('#fechafacturaId').getValue();

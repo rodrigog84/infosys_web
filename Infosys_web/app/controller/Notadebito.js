@@ -312,25 +312,37 @@ Ext.define('Infosys_web.controller.Notadebito', {
 
     recalcularFinal: function(){
         var view = this.getNotadebitoingresar();
-        var stItem = this.getProductosItemsStore();
-        var pretotal = 0;
+        var stItem = this.getNotadebitoItemsStore();
+        var neto = 0;
+        var iva = 0;
         var total = 0;
-        
+        var impto = 0;
+        var rutcli = view.down('#rutId').getValue();
+        var tieneCarne = view.down('#tieneCarneId').getValue() == 'SI';
+
         stItem.each(function(r){
-            pretotal = (parseInt(pretotal) + parseInt(r.data.totaliva))
-          
+            neto = neto + parseInt(r.data.neto);
+            iva = iva + parseInt(r.data.iva);
+            total = total + parseInt(r.data.total);
         });
-        total = pretotal;
-        neto = (total / 1.19);
-        afecto = neto;
-        iva = total - neto;
-        
-        //iva = (total - afecto);
+
+        if(tieneCarne && rutcli){
+            var response_rut = Ext.Ajax.request({
+                async: false,
+                url: preurl + 'facturas/validaimptocli',
+                params: { rutcli: rutcli }
+            });
+            var resp_impto = Ext.decode(response_rut.responseText);
+            impto = resp_impto.respuesta == 'SI' ? Math.round(neto * 0.05) : 0;
+        }
+        total = total + impto;
+
+        view.down('#imptoId').setValue(impto);
         view.down('#finaltotalId').setValue(Ext.util.Format.number(total, '0,000'));
         view.down('#finaltotalpostId').setValue(Ext.util.Format.number(total, '0'));
         view.down('#finaltotalnetoId').setValue(Ext.util.Format.number(neto, '0'));
         view.down('#finaltotalivaId').setValue(Ext.util.Format.number(iva, '0'));
-        view.down('#finalafectoId').setValue(Ext.util.Format.number(afecto, '0'));
+        view.down('#finalafectoId').setValue(Ext.util.Format.number(neto, '0'));
           
     },
 
@@ -396,15 +408,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
         view.down('#netoId').setValue(cero2);
         view.down('#ivaId').setValue(cero2);
         view.down('#totalId').setValue(cero2);
-        totalfin = totalfin + total;
-        ivafin = ivafin + iva;
-        netofin = netofin + neto;
-      
-        view.down('#finaltotalId').setValue(Ext.util.Format.number(totalfin, '0,000'));
-        view.down('#finaltotalpostId').setValue(Ext.util.Format.number(totalfin, '0'));
-        view.down('#finaltotalnetoId').setValue(Ext.util.Format.number(netofin, '0'));
-        view.down('#finaltotalivaId').setValue(Ext.util.Format.number(ivafin, '0'));
-        view.down('#finalafectoId').setValue(Ext.util.Format.number(netofin, '0'));
+        this.recalcularFinal();
 
 
 
@@ -424,24 +428,11 @@ Ext.define('Infosys_web.controller.Notadebito', {
 
     eliminaritem: function() {
         var view = this.getNotadebitoingresar();
-        var total = view.down('#finaltotalpostId').getValue();
-        var neto = view.down('#finaltotalnetoId').getValue();
-        var iva = view.down('#finaltotalivaId').getValue();
         var grid  = view.down('#itemsgridId');
         if (grid.getSelectionModel().hasSelection()) {
             var row = grid.getSelectionModel().getSelection()[0];
-            var total = (parseInt(total) - parseInt(row.data.total));
-            var neto = (parseInt(neto) - parseInt(row.data.neto));
-            var iva = (parseInt(iva) - parseInt(row.data.iva));
-            var afecto = neto;
-            view.down('#finaltotalId').setValue(Ext.util.Format.number(total, '0,000'));
-            view.down('#finaltotalpostId').setValue(Ext.util.Format.number(total, '0'));
-            view.down('#finaltotalnetoId').setValue(Ext.util.Format.number(neto, '0'));
-            view.down('#finaltotalivaId').setValue(Ext.util.Format.number(iva, '0'));
-            view.down('#finalafectoId').setValue(Ext.util.Format.number(afecto, '0'));
-
             grid.getStore().remove(row);
-
+            this.recalcularFinal();
         }else{
             Ext.Msg.alert('Alerta', 'Selecciona un registro.');
             return;
@@ -460,6 +451,16 @@ Ext.define('Infosys_web.controller.Notadebito', {
             viewIngresa.down('#numfactId').setValue(row.data.num_factura);
             viewIngresa.down('#totfactId').setValue(row.data.totalfactura);
             viewIngresa.down('#factId').setValue(row.data.id);
+            Ext.Ajax.request({
+                async: false,
+                url: preurl + 'facturas/validacarnefactura',
+                params: { idfactura: row.data.id },
+                success: function(response){
+                    var resp = Ext.JSON.decode(response.responseText);
+                    viewIngresa.down('#tieneCarneId').setValue(resp.respuesta);
+                }
+            });
+            this.recalcularFinal();
             view.close();
         }else{
             Ext.Msg.alert('Alerta', 'Selecciona un registro.');
@@ -608,6 +609,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
             viewIngresa.down('#tipoVendedorId').setValue(row.data.id_vendedor);
             viewIngresa.down('#tipocondpagoId').setValue(row.data.id_pago);
             view.close();
+            this.recalcularFinal();
             var condicion = viewIngresa.down('#tipocondpagoId');
             var fechafactura = viewIngresa.down('#fechafacturaId').getValue();
             var stCombo = condicion.getStore();
@@ -675,6 +677,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
         var stItem = this.getNotadebitoItemsStore();
         var stnotadebito = this.getNotadebitoStore();
 
+        this.recalcularFinal();
 
         if(numdocumento==0){
             Ext.Msg.alert('Ingrese Datos a La Factura');
@@ -705,6 +708,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
                 tipodocumento : tipo_documento,
                 netofactura: viewIngresa.down('#finaltotalnetoId').getValue(),
                 ivafactura: viewIngresa.down('#finaltotalivaId').getValue(),
+                imptofactura: viewIngresa.down('#imptoId').getValue() || 0,
                 afectofactura: viewIngresa.down('#finalafectoId').getValue(),
                 totalfacturas: viewIngresa.down('#finaltotalpostId').getValue()
             },
@@ -732,6 +736,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
 
     validarut: function(){
 
+        var me = this;
         var view =this.getNotadebitoingresar();
         var rut = view.down('#rutId').getValue();
         var numero = rut.length;
@@ -772,7 +777,8 @@ Ext.define('Infosys_web.controller.Notadebito', {
                         view.down("#giroId").setValue(cliente.giro)
                         view.down("#direccionId").setValue(cliente.direccion)
                         view.down("#rutId").setValue(rut)
-                        view.down("#numfactId").focus()                       
+                        view.down("#numfactId").focus()
+                        me.recalcularFinal();
                     }else{
                          Ext.Msg.alert('Rut No Exite');
                          view.down("#rutId").setValue(cero); 

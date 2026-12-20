@@ -431,6 +431,7 @@ Ext.define('Infosys_web.view.notacredito.Notacredito', {
                                                                     id_existencia: detalle_factura[i].id_existencia,
                                                                     id_producto: detalle_factura[i].id_producto,
                                                                     nombre: detalle_factura[i].nombre,
+                                                                    codigo: detalle_factura[i].codigo,
                                                                     precio: detalle_factura[i].precio,
                                                                     cantidad: detalle_factura[i].cantidad,
                                                                     //neto: (parseInt(detalle_factura[i].neto/ 1.19)),
@@ -439,23 +440,10 @@ Ext.define('Infosys_web.view.notacredito.Notacredito', {
                                                                     totaliva: detalle_factura[i].totalproducto,
                                                                     iva: detalle_factura[i].iva          
                                                                 }));
-
-                                                                //total += parseInt(detalle_factura[i].neto);
-                                                                total += parseInt(detalle_factura[i].totalproducto);
-                                                                neto += parseInt(detalle_factura[i].totalproducto/ 1.19);
-
-
                                                             }
 
-                                                            
-
-                                                            //var neto = parseInt(total/1.19);
-                                                            var iva = total - neto;
-                                                            me.down('#finaltotalId').setValue(total);
-                                                            me.down('#finaltotalnetoId').setValue(neto);
-                                                            me.down('#finalafectoId').setValue(neto);
-                                                            me.down('#finaltotalivaId').setValue(iva);
-                                                            me.down('#finaltotalpostId').setValue(total);
+                                                            // recalcula neto/iva/impuesto carne/total
+                                                            Infosys_web.app.getController('Notacredito').recalcularFinal();
                                                             
                                                         }else if(newValue == 3){ //CORRECCION
                                                             me.down('#codigoId').setDisabled(false);
@@ -472,6 +460,7 @@ Ext.define('Infosys_web.view.notacredito.Notacredito', {
                                                             me.down('#finalafectoId').setValue(0);
                                                             me.down('#finaltotalivaId').setValue(0);
                                                             me.down('#finaltotalpostId').setValue(0);
+                                                            me.down('#imptoId').setValue(0);
 
 
                                                         }
@@ -695,9 +684,19 @@ Ext.define('Infosys_web.view.notacredito.Notacredito', {
                             labelAlign: 'top'
                             //renderer: function(valor){return Ext.util.Format.number(parseInt(iva),"0.000")} 
                         },{xtype: 'splitter'},{
+                            xtype: 'numberfield',
+                            width: 160,
+                            fieldCls: 'required',
+                            name : 'impto',
+                            itemId: 'imptoId',
+                            value: 0,
+                            readOnly: true,
+                            fieldLabel: '<b>IMP. CARNE</b>',
+                            labelAlign: 'top'
+                        },{xtype: 'splitter'},{
                             xtype: 'textfield',
                             fieldCls: 'required',
-                            width: 300,
+                            width: 220,
                             name : 'total',
                             itemId: 'finaltotalId',
                             //readOnly: true,
