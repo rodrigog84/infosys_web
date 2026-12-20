@@ -335,6 +335,61 @@ class Facturas extends CI_Controller {
         echo json_encode($resp);
     }
 
+    public function detalledocumento(){
+        $idfactura = (int) $this->input->post('idfactura');
+        $items = array();
+        $cabecera = null;
+
+        if($idfactura > 0){
+            $query = $this->db->query('SELECT id, tipo_documento, num_factura, neto, iva, impuesto, totalfactura FROM factura_clientes WHERE id = '.$idfactura.' LIMIT 1');
+            $cabecera = $query->row();
+
+            $query = $this->db->query('SELECT glosa, neto, iva, total FROM detalle_factura_glosa WHERE id_factura = '.$idfactura.' ORDER BY id');
+            foreach($query->result() as $row){
+                $items[] = array(
+                    'glosa' => $row->glosa,
+                    'neto' => (int) $row->neto,
+                    'iva' => (int) $row->iva,
+                    'total' => (int) $row->total
+                );
+            }
+
+            if(count($items) == 0){
+                $query = $this->db->query('SELECT COALESCE(NULLIF(d.nombre, ""), p.nombre, "") AS nombre, d.cantidad, d.iva, d.totalproducto FROM detalle_factura_cliente d
+                    LEFT JOIN productos p ON p.id = d.id_producto
+                    WHERE d.id_factura = '.$idfactura.' ORDER BY d.id');
+                foreach($query->result() as $row){
+                    $total = (int) $row->totalproducto;
+                    $iva = (int) $row->iva;
+                    $items[] = array(
+                        'glosa' => $row->nombre.' x '.(float) $row->cantidad,
+                        'neto' => $total - $iva,
+                        'iva' => $iva,
+                        'total' => $total
+                    );
+                }
+            }
+
+            $n = count($items);
+            if($cabecera && $n > 0){
+                $sumaNeto = 0;
+                $sumaIva = 0;
+                foreach($items as $it){
+                    $sumaNeto += $it['neto'];
+                    $sumaIva += $it['iva'];
+                }
+                $items[$n-1]['neto'] += (int) $cabecera->neto - $sumaNeto;
+                $items[$n-1]['iva'] += (int) $cabecera->iva - $sumaIva;
+                $items[$n-1]['total'] = $items[$n-1]['neto'] + $items[$n-1]['iva'];
+            }
+        }
+
+        $resp['success'] = $cabecera != null;
+        $resp['cabecera'] = $cabecera;
+        $resp['items'] = $items;
+        echo json_encode($resp);
+    }
+
 
     public function stock2(){
 
@@ -2871,6 +2926,9 @@ class Facturas extends CI_Controller {
         $tipo = "101";
         $tipo2 = "120";
         $tipo3 = "102";
+        if($this->input->get('incluyend')){
+            $tipo3 .= ",104";
+        }
 
 
         $countAll = $this->db->count_all_results("factura_clientes");
@@ -2927,7 +2985,7 @@ class Facturas extends CI_Controller {
         $query = $this->db->query('SELECT acc.*, c.nombres as nombre_cliente, c.rut as rut_cliente, v.nombre as nom_vendedor    FROM factura_clientes acc
             left join clientes c on (acc.id_cliente = c.id)
             left join vendedores v on (acc.id_vendedor = v.id)
-            WHERE acc.num_factura = '.$numero.' AND acc.tipo_documento ('.$tipo.',' . $tipo2 .',' . $tipo3 .')' );
+            WHERE acc.num_factura = '.$numero.' AND acc.tipo_documento in ('.$tipo.',' . $tipo2 .',' . $tipo3 .')' );
 
         
           $total = 0;

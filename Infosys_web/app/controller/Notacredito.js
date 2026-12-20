@@ -188,6 +188,9 @@ Ext.define('Infosys_web.controller.Notacredito', {
             'notacreditoglosa button[action=buscarfactura2]': {
                 click: this.buscarfactura2
             },
+            'notacreditoglosa #tipoNotaCredito': {
+                select: this.aplicaTipoNotaGlosa
+            },
             'buscarfacturas2 button[action=seleccionarfactura2]': {
                 click: this.seleccionarfactura2
             },
@@ -563,6 +566,7 @@ Ext.define('Infosys_web.controller.Notacredito', {
                 fechafactura : fechafactura,
                 fechavenc: fechavenc,
                 tipodocumento : tipo_documento,
+                tipo_nota_credito: viewIngresa.down('#tipoNotaCredito').getValue(),
                 netofactura: viewIngresa.down('#finaltotalnetoId').getValue(),
                 ivafactura: viewIngresa.down('#finaltotalivaId').getValue(),
                 imptofactura: viewIngresa.down('#imptoId').getValue() || 0,
@@ -687,6 +691,7 @@ Ext.define('Infosys_web.controller.Notacredito', {
             viewIngresa.down('#numfactId').setValue(row.data.num_factura);
             viewIngresa.down('#totfactId').setValue(row.data.totalfactura);
             viewIngresa.down('#factId').setValue(row.data.id);
+            viewIngresa.down('#tipoDocRefId').setValue(row.data.tipo_documento);
             // marca si la factura referenciada tiene impuesto carne
             Ext.Ajax.request({
                 async: false,
@@ -697,8 +702,12 @@ Ext.define('Infosys_web.controller.Notacredito', {
                     viewIngresa.down('#tieneCarneId').setValue(resp.respuesta);
                 }
             });
-            this.recalcularFinalGlosa();
             view.close();
+            if(viewIngresa.down('#tipoNotaCredito').getValue() == 1){
+                this.aplicaTipoNotaGlosa();
+            }else{
+                this.recalcularFinalGlosa();
+            }
         }else{
             Ext.Msg.alert('Alerta', 'Selecciona un registro.');
             return;
@@ -718,7 +727,7 @@ Ext.define('Infosys_web.controller.Notacredito', {
        if (nombre){
           var edit =  Ext.create('Infosys_web.view.notacredito.BuscarFacturas2').show();
           var st = this.getFactura2Store();
-          st.proxy.extraParams = {nombre : nombre};
+          st.proxy.extraParams = {nombre : nombre, incluyend : 1};
           st.load();
        }else {
           Ext.Msg.alert('Alerta', 'Debe seleccionar Cliente.');
@@ -1004,6 +1013,46 @@ Ext.define('Infosys_web.controller.Notacredito', {
             Ext.Msg.alert('Alerta', 'Selecciona un registro.');
             return;
         }
+    },
+
+    aplicaTipoNotaGlosa: function(){
+        var view = this.getNotacreditoglosa();
+        var stItem = this.getNotacreditoItemsStore();
+        var tipoNota = view.down('#tipoNotaCredito');
+        var idref = view.down('#factId').getValue();
+        var anulacion = tipoNota.getValue() == 1;
+
+        if(anulacion && !idref){
+            Ext.Msg.alert('Alerta', 'Debe seleccionar primero el documento a anular.');
+            tipoNota.setValue(3);
+            anulacion = false;
+        }
+
+        view.down('#glosaId').setDisabled(anulacion);
+        view.down('#netoId').setDisabled(anulacion);
+        view.down('#ivaId').setDisabled(anulacion);
+        view.down('#totalId').setDisabled(anulacion);
+        view.down('#agregarItemBtn').setDisabled(anulacion);
+        view.down('#eliminarItemBtn').setDisabled(anulacion);
+
+        stItem.removeAll();
+        if(anulacion){
+            var response = Ext.Ajax.request({
+                async: false,
+                url: preurl + 'facturas/detalledocumento',
+                params: { idfactura: idref }
+            });
+            var obj = Ext.decode(response.responseText);
+            Ext.each(obj.items, function(it){
+                stItem.add(new Infosys_web.model.Nota.Item2({
+                    glosa: it.glosa,
+                    neto: it.neto,
+                    iva: it.iva,
+                    total: it.total
+                }));
+            });
+        }
+        this.recalcularFinalGlosa();
     },
 
     recalcularFinalGlosa: function(){

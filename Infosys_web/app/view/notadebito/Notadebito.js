@@ -368,6 +368,29 @@ Ext.define('Infosys_web.view.notadebito.Notadebito', {
                                             allowBlank: true,
                                             action: 'buscarfactura'
                                             //,disabled : true  
+                                        },{xtype: 'splitter'},{
+                                            xtype: 'combobox',
+                                            width: 330,
+                                            store : Ext.create('Ext.data.Store', {
+                                                fields: ['value', 'nombre'],
+                                                data : [
+                                                    {"value":1, "nombre":"ANULACIÓN"},
+                                                    {"value":3, "nombre":"CORRECCIÓN"}
+                                                ]
+                                            }),
+                                            fieldLabel: 'TIPO NOTA DE D&Eacute;BITO',
+                                            labelStyle: ' font-weight:bold',
+                                            labelWidth: 170,
+                                            maxHeight: 25,
+                                            editable: false,
+                                            value: 3,
+                                            itemId : 'tipoNotaDebito',
+                                            displayField : 'nombre',
+                                            valueField : 'value'
+                                        },{
+                                            xtype: 'textfield',
+                                            itemId: 'tipoDocRefId',
+                                            hidden: true
                                         }
                                     ]
                                     },{
@@ -433,6 +456,7 @@ Ext.define('Infosys_web.view.notadebito.Notadebito', {
                                 iconCls: 'icon-plus',
                                 width: 105,
                                 allowBlank: true,
+                                itemId: 'agregarItemBtn',
                                 action: 'agregarItem'
                             }]
                         }
@@ -452,6 +476,7 @@ Ext.define('Infosys_web.view.notadebito.Notadebito', {
                             tbar: [{
                                 iconCls: 'icon-delete',
                                 text: 'Eliminar',
+                                itemId: 'eliminarItemBtn',
                                 action: 'eliminaritem'
                             }
                             ],

@@ -31,6 +31,14 @@ Ext.define('Infosys_web.view.notadebito.BuscarFacturas' ,{
                 dataIndex: 'id',
                 hidden: true
             },{
+                header: "Documento",
+                width: 150,
+                dataIndex: 'tipo_documento',
+                renderer: function(valor){
+                    var tipos = {101: 'FACTURA', 120: 'BOLETA', 102: 'NOTA CRÉDITO', 104: 'NOTA DÉBITO'};
+                    return tipos[valor] || valor;
+                }
+            },{
                 header: "Numero",
                  width: 190,
                 dataIndex: 'num_factura'

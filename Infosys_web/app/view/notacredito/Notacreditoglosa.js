@@ -29,8 +29,8 @@ Ext.define('Infosys_web.view.notacredito.Notacreditoglosa', {
          var tipoNotaCredito = Ext.create('Ext.data.Store', {
             fields: ['value', 'nombre'],
             data : [
-                {"value":1, "nombre":"NORMAL"},
-                {"value":3, "nombre":"GLOSA"}
+                {"value":1, "nombre":"ANULACIÓN"},
+                {"value":3, "nombre":"CORRECCIÓN"}
             ]
         });  
         var stItms = Ext.getStore('notacredito.Items');
@@ -391,13 +391,17 @@ Ext.define('Infosys_web.view.notacredito.Notacreditoglosa', {
                                             maxHeight: 25,
                                             emptyText : 'Seleccionar',
                                             editable: false,
-                                            value: 1,
+                                            value: 3,
                                             itemId : 'tipoNotaCredito' ,
                                             name : 'tipoNotaCredito' ,
                                             displayField : 'nombre',
                                             valueField : 'value',
                                             //disabled : true,
                                             
+                                            },{
+                                            xtype: 'textfield',
+                                            itemId: 'tipoDocRefId',
+                                            hidden: true
                                             }
                                     ]
                                     },{
@@ -463,6 +467,7 @@ Ext.define('Infosys_web.view.notacredito.Notacreditoglosa', {
                                 iconCls: 'icon-plus',
                                 width: 105,
                                 allowBlank: true,
+                                itemId: 'agregarItemBtn',
                                 action: 'agregarItem2'
                             }]
                         }
@@ -482,6 +487,7 @@ Ext.define('Infosys_web.view.notacredito.Notacreditoglosa', {
                             tbar: [{
                                 iconCls: 'icon-delete',
                                 text: 'Eliminar',
+                                itemId: 'eliminarItemBtn',
                                 action: 'eliminaritem'
                             }
                             ],

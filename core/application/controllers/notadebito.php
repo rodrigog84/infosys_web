@@ -440,6 +440,59 @@ class Notadebito extends CI_Controller {
 		//unlink("C:\Users\Sergio\Downloads\facturacion.txt");
 	}
 
+	private function revierte_existencias_nc($idnc, $numdocumento, $tipodocumento, $idcliente, $fecha, $lineas_fact_nc){
+		$idnc = (int) $idnc;
+		$nc = $this->db->get_where('factura_clientes', array('id' => $idnc))->row();
+		if(!$nc){
+			return;
+		}
+		$idbodega = (int) $nc->id_bodega;
+		$lineas_nc = $this->db->get_where('detalle_factura_cliente', array('id_factura' => $idnc))->result();
+
+		$usadas = array();
+		foreach($lineas_nc as $v){
+			$producto = (int) $v->id_producto;
+			$cantidad = $v->cantidad;
+			if($producto == 0 || $cantidad == 0){
+				continue;
+			}
+
+			$linea_fact = null;
+			foreach($lineas_fact_nc as $k => $lf){
+				if(!isset($usadas[$k]) && $lf->id_producto == $producto){
+					$linea_fact = $lf;
+					$usadas[$k] = true;
+					break;
+				}
+			}
+
+			$this->db->query('UPDATE productos SET stock = stock - '.$cantidad.' WHERE id = '.$producto);
+			$this->db->query('UPDATE existencia SET stock = stock - '.$cantidad.', fecha_ultimo_movimiento = "'.date('Y-m-d H:i:s').'" WHERE id_producto = '.$producto.' AND id_bodega = '.$idbodega);
+
+			$this->db->insert('existencia_detalle', array(
+				'num_movimiento' => $numdocumento,
+				'id_producto' => $producto,
+				'id_bodega' => $idbodega,
+				'id_cliente' => $idcliente,
+				'id_tipo_movimiento' => $tipodocumento,
+				'valor_producto' => $v->precio,
+				'p_promedio' => $v->precio,
+				'lote' => $linea_fact ? $linea_fact->lote : '',
+				'cantidad_salida' => $cantidad,
+				'fecha_movimiento' => $fecha
+			));
+
+			if($linea_fact && (int) $linea_fact->id_existencia > 0){
+				$this->db->query('UPDATE existencia_detalle SET saldo = saldo - '.$cantidad.' WHERE id = '.(int) $linea_fact->id_existencia.' AND id_bodega = '.$idbodega);
+			}
+		}
+
+		if(count($lineas_nc) > 0){
+			$this->db->where('id_notacredito', $idnc);
+			$this->db->update('detalle_factura_cliente', array('id_notacredito' => 0));
+		}
+	}
+
 	public function save(){
 		$this->load->model('facturaelectronica');
 		$resp = array();
@@ -466,6 +519,35 @@ class Notadebito extends CI_Controller {
 
             $datos_doc_ref = $this->facturaelectronica->get_factura($numfactura);
             $tipo_doc_ref = isset($datos_doc_ref->tipo_documento) ? tdtocaf($datos_doc_ref->tipo_documento) : 33;
+            $tipo_nota_debito = ($tipo_doc_ref == 61 && $this->input->post('tipo_nota_debito') == 1) ? 1 : 3;
+            $numdoc_ctacte = $numfactura_asoc;
+            $lineas_fact_nc = array();
+            if($tipo_doc_ref == 61){
+                $query_nc = $this->db->query('SELECT d.id, d.id_factura, d.id_producto, d.id_existencia, d.lote, f.num_factura FROM detalle_factura_cliente d
+                    INNER JOIN factura_clientes f ON f.id = d.id_factura
+                    WHERE d.id_notacredito = '.(int) $numfactura.' ORDER BY d.id');
+                $lineas_fact_nc = $query_nc->result();
+                if(count($lineas_fact_nc) > 0){
+                    $numdoc_ctacte = $lineas_fact_nc[0]->num_factura;
+                }else if(!empty($datos_doc_ref->id_factura) && $datos_doc_ref->forma == 1){
+                    $datos_fact_nc = $this->facturaelectronica->get_factura($datos_doc_ref->id_factura);
+                    if($datos_fact_nc){
+                        $numdoc_ctacte = $datos_fact_nc->num_factura;
+                    }
+                }
+            }
+
+		if($tipo_nota_debito == 1){
+			$query_anulada = $this->db->query('SELECT num_factura FROM factura_clientes
+				WHERE tipo_documento IN (16,104) AND id_factura = '.(int) $numfactura.' AND totalfactura = '.(int) $datos_doc_ref->totalfactura.' LIMIT 1');
+			if($query_anulada->num_rows() > 0){
+				echo json_encode(array(
+					'success' => false,
+					'message' => 'La nota de crédito '.$numfactura_asoc.' ya fue anulada con la nota de débito '.$query_anulada->row()->num_factura.'.'
+				));
+				return;
+			}
+		}
 		//$tipodocumento = 16;
 
 		$data3 = array(
@@ -508,6 +590,10 @@ class Notadebito extends CI_Controller {
     	
 		}
 
+		if($tipo_nota_debito == 1){
+			$this->revierte_existencias_nc($numfactura, $numdocuemnto, $tipodocumento, $idcliente, $fechafactura, $lineas_fact_nc);
+		}
+
 		$data3 = array(
 	         'id_factura' => $relacionado,
 		    );
@@ -539,15 +625,19 @@ class Notadebito extends CI_Controller {
 		if($query->num_rows() > 0){ //sólo se realiza el aumento de cuenta corriente, en caso que exista la cuenta corriente
 
 			// se rebaja detalle
-			$query = $this->db->query("UPDATE detalle_cuenta_corriente SET saldo = saldo + " . $ftotal . " where idctacte = " .  $row->idcuentacorriente . " and numdocumento = " . $numfactura_asoc);
+			$query = $this->db->query("UPDATE detalle_cuenta_corriente SET saldo = saldo + " . $ftotal . " where idctacte = " .  $row->idcuentacorriente . " and numdocumento = " . $numdoc_ctacte);
 
 			$query = $this->db->query("UPDATE cuenta_corriente SET saldo = saldo + " . $ftotal . " where id = " .  $row->idcuentacorriente );
 			$idcuentacorriente =  $row->idcuentacorriente;
 
 
-			 $query_factura = $this->db->query("SELECT tipo_documento  FROM factura_clientes 
-			 							WHERE num_factura = " . $numfactura_asoc . " and id_cliente = " . $idcliente . " limit 1");
-			 $tipodocumento_asoc = $query_factura->row()->tipo_documento;
+			 if(isset($datos_doc_ref->tipo_documento)){
+				 $tipodocumento_asoc = $datos_doc_ref->tipo_documento;
+			 }else{
+				 $query_factura = $this->db->query("SELECT tipo_documento  FROM factura_clientes 
+				 							WHERE num_factura = " . $numfactura_asoc . " and id_cliente = " . $idcliente . " limit 1");
+				 $tipodocumento_asoc = $query_factura->row()->tipo_documento;
+			 }
 
 		
 			/*$detalle_cuenta_corriente = array(
@@ -589,10 +679,8 @@ class Notadebito extends CI_Controller {
 
             ; //tenemos sólo nota de crédito glosa
             if($tipo_doc_ref == 61){
-                  $tipo_nota_debito = 1;
-                  $glosa = 'Correccion nota de crédito '. $numfactura_asoc;      
+                  $glosa = ($tipo_nota_debito == 1 ? 'Anula' : 'Correccion') . ' nota de crédito '. $numfactura_asoc;
             }else{
-                  $tipo_nota_debito = 3;
                   $glosa = 'Correccion factura '. $numfactura_asoc;      
             }
             

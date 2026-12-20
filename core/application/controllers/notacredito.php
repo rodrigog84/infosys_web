@@ -464,7 +464,21 @@ class Notacredito extends CI_Controller {
 		$fafecto = $this->input->post('afectofactura');
 		$ftotal = $this->input->post('totalfacturas');
 		$tipodocumento = $this->input->post('tipodocumento');
+		$tipo_nota_credito = $this->input->post('tipo_nota_credito') == 1 ? 1 : 2;
 		//$tipodocumento = 11;
+
+		$this->load->model('facturaelectronica');
+		$datos_doc_ref = $this->facturaelectronica->get_factura($relacionado);
+		if(!$datos_doc_ref || $datos_doc_ref->num_factura != $numfactura_asoc){
+			$datos_doc_ref = null;
+		}
+		$numdoc_ctacte = $numfactura_asoc;
+		if($datos_doc_ref && $datos_doc_ref->tipo_documento == 104){
+			$datos_fact_nd = $this->facturaelectronica->get_factura($datos_doc_ref->id_factura);
+			if($datos_fact_nd){
+				$numdoc_ctacte = $datos_fact_nd->num_factura;
+			}
+		}
 
 		$data3 = array(
 	         'correlativo' => $numdocuemnto
@@ -534,11 +548,15 @@ class Notacredito extends CI_Controller {
         $idcuentacorriente =  $row->idcuentacorriente;
 
         if($query->num_rows() > 0){ 
-            $query = $this->db->query("UPDATE detalle_cuenta_corriente SET saldo = saldo - " . $ftotal . " where idctacte = " .  $row->idcuentacorriente . " and numdocumento = " . $numfactura_asoc);
+            $query = $this->db->query("UPDATE detalle_cuenta_corriente SET saldo = saldo - " . $ftotal . " where idctacte = " .  $row->idcuentacorriente . " and numdocumento = " . $numdoc_ctacte);
             //$idcuentacorriente =  $row->idcuentacorriente;
-            $query_factura = $this->db->query("SELECT tipo_documento FROM factura_clientes 
-            WHERE num_factura = " . $numfactura_asoc . " and id_cliente = " . $idcliente . " limit 1");
-            $tipodocumento_asoc = $query_factura->row()->tipo_documento;
+            if($datos_doc_ref){
+                $tipodocumento_asoc = $datos_doc_ref->tipo_documento;
+            }else{
+                $query_factura = $this->db->query("SELECT tipo_documento FROM factura_clientes 
+                WHERE num_factura = " . $numfactura_asoc . " and id_cliente = " . $idcliente . " limit 1");
+                $tipodocumento_asoc = $query_factura->row()->tipo_documento;
+            }
 
             $query = $this->db->query("UPDATE cuenta_corriente SET saldo = saldo - " . $ftotal . " where id = " .  $row->idcuentacorriente );
             $idcuentacorriente =  $row->idcuentacorriente;
@@ -582,8 +600,10 @@ class Notacredito extends CI_Controller {
             $config = $this->facturaelectronica->genera_config();
             include $this->facturaelectronica->ruta_libredte();
 
-            $tipo_nota_credito = 2;
-            $glosa = 'Correccion factura '. $numfactura_asoc;
+            $TpoDocRef = $datos_doc_ref ? tdtocaf($datos_doc_ref->tipo_documento) : 33;
+            $nombres_doc_ref = array(33 => 'factura', 39 => 'boleta', 56 => 'nota de debito', 61 => 'nota de credito');
+            $nombre_doc_ref = isset($nombres_doc_ref[$TpoDocRef]) ? $nombres_doc_ref[$TpoDocRef] : 'factura';
+            $glosa = ($tipo_nota_credito == 1 ? 'Anula ' : 'Correccion ') . $nombre_doc_ref . ' ' . $numfactura_asoc;
 
             $empresa = $this->facturaelectronica->get_empresa();
             $datos_empresa_factura = $this->facturaelectronica->get_empresa_factura($idfactura);
@@ -646,7 +666,7 @@ class Notacredito extends CI_Controller {
                 ],
                 'Detalle' => $lista_detalle,
                 'Referencia' => [
-                    'TpoDocRef' => 33,
+                    'TpoDocRef' => $TpoDocRef,
                     'FolioRef' => $numfactura_asoc,
                     'CodRef' => $tipo_nota_credito,
                     'RazonRef' => $glosa,

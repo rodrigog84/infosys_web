@@ -157,6 +157,9 @@ Ext.define('Infosys_web.controller.Notadebito', {
             'notadebitoingresar #tipodocumentoId': {
                 select: this.selectItemdocuemento
             },
+            'notadebitoingresar #tipoNotaDebito': {
+                select: this.aplicaTipoNota
+            },
           
 
             
@@ -243,8 +246,54 @@ Ext.define('Infosys_web.controller.Notadebito', {
         var grid  = view.down('#itemsgridId');        
         grid.getStore().removeAll();  
         //var controller = this.getController('Productos');
-        this.recalcularFinal();
+        this.aplicaTipoNota();
 
+    },
+
+    aplicaTipoNota: function(){
+        var view = this.getNotadebitoingresar();
+        var stItem = this.getNotadebitoItemsStore();
+        var tipoNota = view.down('#tipoNotaDebito');
+        var idref = view.down('#factId').getValue();
+        var anulacion = tipoNota.getValue() == 1;
+
+        if(anulacion){
+            if(!idref){
+                Ext.Msg.alert('Alerta', 'Debe seleccionar primero el documento a anular.');
+                tipoNota.setValue(3);
+                anulacion = false;
+            }else if(view.down('#tipoDocRefId').getValue() != 102){
+                Ext.Msg.alert('Alerta', 'La anulación sólo se puede hacer sobre una nota de crédito.');
+                tipoNota.setValue(3);
+                anulacion = false;
+            }
+        }
+
+        view.down('#glosaId').setDisabled(anulacion);
+        view.down('#netoId').setDisabled(anulacion);
+        view.down('#ivaId').setDisabled(anulacion);
+        view.down('#totalId').setDisabled(anulacion);
+        view.down('#agregarItemBtn').setDisabled(anulacion);
+        view.down('#eliminarItemBtn').setDisabled(anulacion);
+
+        stItem.removeAll();
+        if(anulacion){
+            var response = Ext.Ajax.request({
+                async: false,
+                url: preurl + 'facturas/detalledocumento',
+                params: { idfactura: idref }
+            });
+            var obj = Ext.decode(response.responseText);
+            Ext.each(obj.items, function(it){
+                stItem.add(new Infosys_web.model.Nota.Item({
+                    glosa: it.glosa,
+                    neto: it.neto,
+                    iva: it.iva,
+                    total: it.total
+                }));
+            });
+        }
+        this.recalcularFinal();
     },
 
     special: function(f,e){
@@ -451,6 +500,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
             viewIngresa.down('#numfactId').setValue(row.data.num_factura);
             viewIngresa.down('#totfactId').setValue(row.data.totalfactura);
             viewIngresa.down('#factId').setValue(row.data.id);
+            viewIngresa.down('#tipoDocRefId').setValue(row.data.tipo_documento);
             Ext.Ajax.request({
                 async: false,
                 url: preurl + 'facturas/validacarnefactura',
@@ -460,8 +510,12 @@ Ext.define('Infosys_web.controller.Notadebito', {
                     viewIngresa.down('#tieneCarneId').setValue(resp.respuesta);
                 }
             });
-            this.recalcularFinal();
             view.close();
+            if(viewIngresa.down('#tipoNotaDebito').getValue() == 1){
+                this.aplicaTipoNota();
+            }else{
+                this.recalcularFinal();
+            }
         }else{
             Ext.Msg.alert('Alerta', 'Selecciona un registro.');
             return;
@@ -706,6 +760,7 @@ Ext.define('Infosys_web.controller.Notadebito', {
                 fechafactura : fechafactura,
                 fechavenc: fechavenc,
                 tipodocumento : tipo_documento,
+                tipo_nota_debito: viewIngresa.down('#tipoNotaDebito').getValue(),
                 netofactura: viewIngresa.down('#finaltotalnetoId').getValue(),
                 ivafactura: viewIngresa.down('#finaltotalivaId').getValue(),
                 imptofactura: viewIngresa.down('#imptoId').getValue() || 0,
@@ -714,6 +769,10 @@ Ext.define('Infosys_web.controller.Notadebito', {
             },
              success: function(response){
                 var resp = Ext.JSON.decode(response.responseText);
+                if(resp.success === false){
+                    Ext.Msg.alert('Alerta', resp.message);
+                    return;
+                }
                 var idfactura= resp.idfactura;
                  viewIngresa.close();
                  stnotadebito.load();
