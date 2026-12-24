@@ -478,6 +478,19 @@ if (!function_exists('permite_alfanumerico'))
 }      
 
 
+if (!function_exists('quita_tildes'))
+{
+
+  function quita_tildes($string)
+  {
+    return strtr($string, array(
+      'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
+      'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N'
+    ));
+  }
+}
+
+
 if (!function_exists('formato_fecha'))
 {
 

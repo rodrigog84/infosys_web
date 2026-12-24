@@ -679,7 +679,7 @@ class Notadebito extends CI_Controller {
 
             ; //tenemos sólo nota de crédito glosa
             if($tipo_doc_ref == 61){
-                  $glosa = ($tipo_nota_debito == 1 ? 'Anula' : 'Correccion') . ' nota de crédito '. $numfactura_asoc;
+                  $glosa = ($tipo_nota_debito == 1 ? 'Anula' : 'Correccion') . ' nota de credito '. $numfactura_asoc;
             }else{
                   $glosa = 'Correccion factura '. $numfactura_asoc;      
             }
@@ -698,7 +698,7 @@ class Notadebito extends CI_Controller {
             $i = 0;
             foreach ($detalle_factura as $detalle) {
 
-				$lista_detalle[$i]['NmbItem'] = $detalle->glosa;
+				$lista_detalle[$i]['NmbItem'] = substr(quita_tildes($detalle->glosa),0,80);
 				$lista_detalle[$i]['QtyItem'] = 1;
                 $lista_detalle[$i]['PrcItem'] = floor($detalle->neto);
                 if($fimptofactura > 0){
